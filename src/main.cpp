@@ -1,21 +1,92 @@
-#include <Arduino.h>
+#include "definitions.h"
+#include <ezButton.h>
 
-// put function declarations here:
-int myFunction(int, int);
+ezButton buttonEncoder(SW_PIN, INTERNAL_PULLUP);
+
+volatile int  buttonCounter = 0;
+volatile bool buttonDirection = false;   // false = right, true = left
+volatile int8_t subSteps = 0;
+volatile uint8_t prevState = 0;
+int buttonCounterLast = 0;
+int buttonPressCounter = 0;
+
+// Lookup table for rotary encoder state transitions
+// Index = (prevState << 2) | newState, state = (CLK << 1) | DT
+// +1 = one quarter-step clockwise, -1 = counter-clockwise, 0 = invalid/bounce
+static const int8_t ENC_TABLE[16] = {
+     0, -1, +1,  0,
+    +1,  0,  0, -1,
+    -1,  0,  0, +1,
+     0, +1, -1,  0
+};
+
+void IRAM_ATTR handleEncoderChange()
+{
+    uint8_t newState = (digitalRead(CLK_PIN) << 1) | digitalRead(DT_PIN);
+    if (newState == prevState) return;
+
+    int8_t step = ENC_TABLE[(prevState << 2) | newState];
+    prevState = newState;
+    if (step == 0)
+        return;
+
+    subSteps += step;
+
+    // This is encoder dependent, change in "definitions.h" The one I have is 2 steps per detent, if set it to 4 you would need to move encoder 2 positions to get a count change
+    if (subSteps >= ENC_STEPS)
+    {
+        subSteps = 0;
+        buttonCounter+=1;
+        buttonDirection = false;
+    }
+
+    else if (subSteps <= -ENC_STEPS)
+    { 
+        subSteps = 0;
+        buttonCounter-=1;
+        buttonDirection = true;
+    }
+}
 
 void setup()
 {
-    // put your setup code here, to run once:
-    int result = myFunction(2, 3);
+    Serial.begin(SERIAL_BAUD_RATE);
+
+    //Setup rotary encoder
+    buttonEncoder.setDebounceTime(BUTTON_DEBOUNCE_MS);
+    pinMode(CLK_PIN, INPUT_PULLUP);
+    pinMode(DT_PIN,  INPUT_PULLUP);
+    prevState = (digitalRead(CLK_PIN) << 1) | digitalRead(DT_PIN);
+    attachInterrupt(digitalPinToInterrupt(CLK_PIN), handleEncoderChange, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(DT_PIN),  handleEncoderChange, CHANGE);
+
+    //Setup display
+        //Don't have yet, will add later
+
+    //Setup WiFi
+
+    //Setup web server
 }
 
 void loop()
 {
-    // put your main code here, to run repeatedly:
-}
+    buttonEncoder.loop();
 
-// put function definitions here:
-int myFunction(int x, int y)
-{
-    return x + y;
+    if (buttonEncoder.isPressed())
+    {
+        buttonPressCounter++;
+        Serial.print("Button Pressed: ");
+        Serial.println(buttonPressCounter);
+    }
+
+    if (buttonEncoder.isReleased())
+        Serial.println("Button Released");
+
+    if (buttonCounter != buttonCounterLast)
+    {
+        Serial.print(buttonDirection ? "left " : "right ");
+        Serial.print("Button Counter: ");
+        Serial.println(buttonCounter);
+        buttonCounterLast = buttonCounter;
+    }
 }
