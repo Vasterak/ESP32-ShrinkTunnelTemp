@@ -7,9 +7,9 @@
 constexpr unsigned long SERIAL_BAUD_RATE = 115200;
 
 //ROTARY ENCODER
-constexpr uint8_t CLK_PIN = 18;
-constexpr uint8_t DT_PIN = 19;
-constexpr uint8_t SW_PIN = 21;
+constexpr uint8_t ENC_CLK_PIN = 18;
+constexpr uint8_t ENC_DT_PIN = 19;
+constexpr uint8_t ENC_SW_PIN = 21;
 constexpr unsigned long BUTTON_DEBOUNCE_MS = 50;
 constexpr uint8_t ENC_STEPS = 2;
 

@@ -1,7 +1,9 @@
 #include "definitions.h"
 #include <ezButton.h>
+#include <WiFi.h>
 
-ezButton buttonEncoder(SW_PIN, INTERNAL_PULLUP);
+ezButton buttonEncoder(ENC_SW_PIN, INTERNAL_PULLUP);
+WiFiServer server(WEB_SERVER_PORT);
 
 volatile int  buttonCounter = 0;
 volatile bool buttonDirection = false;   // false = right, true = left
@@ -22,7 +24,7 @@ static const int8_t ENC_TABLE[16] = {
 
 void IRAM_ATTR handleEncoderChange()
 {
-    uint8_t newState = (digitalRead(CLK_PIN) << 1) | digitalRead(DT_PIN);
+    uint8_t newState = (digitalRead(ENC_CLK_PIN) << 1) | digitalRead(ENC_DT_PIN);
     if (newState == prevState) return;
 
     int8_t step = ENC_TABLE[(prevState << 2) | newState];
@@ -54,17 +56,29 @@ void setup()
 
     //Setup rotary encoder
     buttonEncoder.setDebounceTime(BUTTON_DEBOUNCE_MS);
-    pinMode(CLK_PIN, INPUT_PULLUP);
-    pinMode(DT_PIN,  INPUT_PULLUP);
-    prevState = (digitalRead(CLK_PIN) << 1) | digitalRead(DT_PIN);
-    attachInterrupt(digitalPinToInterrupt(CLK_PIN), handleEncoderChange, CHANGE);
-    attachInterrupt(digitalPinToInterrupt(DT_PIN),  handleEncoderChange, CHANGE);
+    pinMode(ENC_CLK_PIN, INPUT_PULLUP);
+    pinMode(ENC_DT_PIN,  INPUT_PULLUP);
+    prevState = (digitalRead(ENC_CLK_PIN) << 1) | digitalRead(ENC_DT_PIN);
+    attachInterrupt(digitalPinToInterrupt(ENC_CLK_PIN), handleEncoderChange, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(ENC_DT_PIN),  handleEncoderChange, CHANGE);
 
     //Setup display
         //Don't have yet, will add later
 
     //Setup WiFi
-
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    Serial.print("Connecting to WiFi");
+    while (WiFi.status() != WL_CONNECTED)
+    {
+        delay(500);
+        Serial.print("...Connecting to ");
+        Serial.println(WIFI_SSID);
+    }
+    
+    Serial.println("Connected to WiFi");
+    Serial.print("Board IP Address: ");
+    Serial.println(WiFi.localIP());
+    
     //Setup web server
 }
 
