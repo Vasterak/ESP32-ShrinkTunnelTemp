@@ -80,10 +80,49 @@ void setup()
     Serial.println(WiFi.localIP());
     
     //Setup web server
+    server.begin();
+}
+
+void handleWebClient()
+{
+    WiFiClient client = server.available();
+    if (!client) return;
+
+    // Read until the end of the HTTP request headers (blank line), with a timeout
+    unsigned long start = millis();
+    String line;
+    while (client.connected() && millis() - start < 1000)
+    {
+        if (!client.available()) continue;
+        char c = client.read();
+        if (c == '\n')
+        {
+            if (line.length() == 0) break;   // blank line = end of headers
+            line = "";
+        }
+        else if (c != '\r')
+            line += c;
+    }
+
+    client.println("HTTP/1.1 200 OK");
+    client.println("Content-Type: text/html");
+    client.println("Connection: close");
+    client.println();
+    client.println("<!DOCTYPE html><html><head><meta http-equiv=\"refresh\" content=\"1\"></head><body>");
+    client.print("<h1>buttonPressCounter: ");
+    client.print(buttonPressCounter);
+    client.println("</h1>");
+    client.print("<h1>buttonCounter: ");
+    client.print(buttonCounter);
+    client.println("</h1>");
+    client.println("</body></html>");
+    client.stop();
 }
 
 void loop()
 {
+    handleWebClient();
+
     buttonEncoder.loop();
 
     if (buttonEncoder.isPressed())
