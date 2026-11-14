@@ -1,145 +1,163 @@
 #include "definitions.h"
+#include <LiquidCrystal_I2C.h>
 #include <ezButton.h>
-#include <WiFi.h>
+#include <Adafruit_MAX31865.h>
 
-ezButton buttonEncoder(ENC_SW_PIN, INTERNAL_PULLUP);
-WiFiServer server(WEB_SERVER_PORT);
-
-volatile int  buttonCounter = 0;
+ezButton btn_encoder(ENC_SW_PIN, INTERNAL_PULLUP);
+volatile int8_t btnSubSteps = 0;
+volatile uint8_t btnPrevState = 0;
+volatile int  btnCounter = 0;
+int btnCounterLast = 0;
+int btnPressCounter = 0;
 volatile bool buttonDirection = false;   // false = right, true = left
-volatile int8_t subSteps = 0;
-volatile uint8_t prevState = 0;
-int buttonCounterLast = 0;
-int buttonPressCounter = 0;
 
-// Lookup table for rotary encoder state transitions
-// Index = (prevState << 2) | newState, state = (CLK << 1) | DT
-// +1 = one quarter-step clockwise, -1 = counter-clockwise, 0 = invalid/bounce
-static const int8_t ENC_TABLE[16] = {
-     0, -1, +1,  0,
-    +1,  0,  0, -1,
-    -1,  0,  0, +1,
-     0, +1, -1,  0
-};
+LiquidCrystal_I2C lcd(LCD_I2C_ADDR, LCD_COLUMNS, LCD_ROWS); 
+
+Adafruit_MAX31865 tempSensor = Adafruit_MAX31865(TEMP_CS, TEMP_MOSI, TEMP_MISO, TEMP_SCK);
+
 
 void IRAM_ATTR handleEncoderChange()
 {
     uint8_t newState = (digitalRead(ENC_CLK_PIN) << 1) | digitalRead(ENC_DT_PIN);
-    if (newState == prevState) return;
+    if (newState == btnPrevState) return;
 
-    int8_t step = ENC_TABLE[(prevState << 2) | newState];
-    prevState = newState;
+    int8_t step = ENC_TABLE[(btnPrevState << 2) | newState];
+    btnPrevState = newState;
     if (step == 0)
         return;
 
-    subSteps += step;
+    btnSubSteps += step;
 
-    // This is encoder dependent, change in "definitions.h" The one I have is 2 steps per detent, if set it to 4 you would need to move encoder 2 positions to get a count change
-    if (subSteps >= ENC_STEPS)
+    // This is encoder dependent, change in "definitions.h" The one I have is 2 steps per detent,
+    //if set it to 4 you would need to move encoder 2 positions to get a count change.
+    if (btnSubSteps >= ENC_STEPS)
     {
-        subSteps = 0;
-        buttonCounter+=1;
+        btnSubSteps = 0;
+        btnCounter+=1;
         buttonDirection = false;
     }
 
-    else if (subSteps <= -ENC_STEPS)
+    else if (btnSubSteps <= -ENC_STEPS)
     { 
-        subSteps = 0;
-        buttonCounter-=1;
+        btnSubSteps = 0;
+        btnCounter-=1;
         buttonDirection = true;
     }
 }
+
 
 void setup()
 {
     Serial.begin(SERIAL_BAUD_RATE);
 
-    //Setup rotary encoder
-    buttonEncoder.setDebounceTime(BUTTON_DEBOUNCE_MS);
+    btn_encoder.setDebounceTime(ENC_DEBOUNCE_MS);
     pinMode(ENC_CLK_PIN, INPUT_PULLUP);
     pinMode(ENC_DT_PIN,  INPUT_PULLUP);
-    prevState = (digitalRead(ENC_CLK_PIN) << 1) | digitalRead(ENC_DT_PIN);
+    btnPrevState = (digitalRead(ENC_CLK_PIN) << 1) | digitalRead(ENC_DT_PIN);
     attachInterrupt(digitalPinToInterrupt(ENC_CLK_PIN), handleEncoderChange, CHANGE);
     attachInterrupt(digitalPinToInterrupt(ENC_DT_PIN),  handleEncoderChange, CHANGE);
 
-    //Setup display
-        //Don't have yet, will add later
+    lcd.init();
+    lcd.backlight();
 
-    //Setup WiFi
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    Serial.print("Connecting to WiFi");
-    while (WiFi.status() != WL_CONNECTED)
-    {
-        delay(500);
-        Serial.print("...Connecting to ");
-        Serial.println(WIFI_SSID);
-    }
-    
-    Serial.println("Connected to WiFi");
-    Serial.print("Board IP Address: ");
-    Serial.println(WiFi.localIP());
-    
-    //Setup web server
-    server.begin();
-}
+    tempSensor.begin(MAX31865_2WIRE);
 
-void handleWebClient()
-{
-    WiFiClient client = server.available();
-    if (!client) return;
-
-    // Read until the end of the HTTP request headers (blank line), with a timeout
-    unsigned long start = millis();
-    String line;
-    while (client.connected() && millis() - start < 1000)
-    {
-        if (!client.available()) continue;
-        char c = client.read();
-        if (c == '\n')
-        {
-            if (line.length() == 0) break;   // blank line = end of headers
-            line = "";
-        }
-        else if (c != '\r')
-            line += c;
-    }
-
-    client.println("HTTP/1.1 200 OK");
-    client.println("Content-Type: text/html");
-    client.println("Connection: close");
-    client.println();
-    client.println("<!DOCTYPE html><html><head><meta http-equiv=\"refresh\" content=\"1\"></head><body>");
-    client.print("<h1>buttonPressCounter: ");
-    client.print(buttonPressCounter);
-    client.println("</h1>");
-    client.print("<h1>buttonCounter: ");
-    client.print(buttonCounter);
-    client.println("</h1>");
-    client.println("</body></html>");
-    client.stop();
+    lcd.setCursor(0,0);
+    lcd.print("Temperature:");   
 }
 
 void loop()
 {
-    handleWebClient();
+    btn_encoder.loop();
 
-    buttonEncoder.loop();
-
-    if (buttonEncoder.isPressed())
+    if (btn_encoder.isPressed())
     {
-        buttonPressCounter++;
+        btnPressCounter++;
         Serial.print("Button Pressed: ");
-        Serial.println(buttonPressCounter);
+        Serial.println(btnPressCounter);
     }
 
-    if (buttonEncoder.isReleased())
+    if (btn_encoder.isReleased())
         Serial.println("Button Released");
 
-    if (buttonCounter != buttonCounterLast)
+    if (btnCounter != btnCounterLast)
     {
+        uint16_t rtd = tempSensor.readRTD();
         Serial.print(buttonDirection ? "left " : "right ");
         Serial.print("Button Counter: ");
-        Serial.println(buttonCounter);
-        buttonCounterLast = buttonCounter;
+        Serial.println(btnCounter);
+        btnCounterLast = btnCounter;
+
+        Serial.print("RTD value: "); Serial.println(rtd);
+        float ratio = rtd;
+        ratio /= 32768;
+        Serial.print("Ratio = "); Serial.println(ratio,8);
+        Serial.print("Resistance = "); Serial.println(TEMP_RREF*ratio,8);
+        Serial.print("Temperature = "); Serial.println(tempSensor.temperature(TEMP_RNOMINAL, TEMP_RREF));
+        lcd.setCursor(14,0);
+        lcd.print(tempSensor.temperature(TEMP_RNOMINAL, TEMP_RREF));
+
+        // Check and print any faults
+        uint8_t fault = tempSensor.readFault();
+        if (fault)
+        {
+            Serial.println("Mas spravne zapojeny senzor? Mas spravne zvoleny typ senzoru - PT100/PT100? Nebo spatne nastavene propojky?");
+            Serial.print("Fault 0x"); Serial.println(fault, HEX);
+
+            if (fault & MAX31865_FAULT_HIGHTHRESH)
+            {
+                Serial.println("RTD High Threshold"); 
+            }
+
+            if (fault & MAX31865_FAULT_LOWTHRESH)
+            {
+                Serial.println("RTD Low Threshold"); 
+            }
+
+            if (fault & MAX31865_FAULT_REFINLOW)
+            {
+                Serial.println("REFIN- > 0.85 x Bias"); 
+            }
+
+            if (fault & MAX31865_FAULT_REFINHIGH)
+            {
+                Serial.println("REFIN- < 0.85 x Bias - FORCE- open"); 
+            }
+
+            if (fault & MAX31865_FAULT_RTDINLOW)
+            {
+                Serial.println("RTDIN- < 0.85 x Bias - FORCE- open - "); 
+            }
+
+            if (fault & MAX31865_FAULT_OVUV)
+            {
+                Serial.println("Under/Over voltage"); 
+            }
+            tempSensor.clearFault();
+        }
+        Serial.println();
     }
+
+
+    //LCD test
+    // for (int i = 0; i < 4; i++)
+    // {
+    //     for (int j = 0; j < 20; j++)
+    //     {
+    //         lcd.setCursor(j, i);
+    //         lcd.print("A");
+    //         delay(100);
+    //         lcd.setCursor(j, i);
+    //         delay(100);
+    //     }
+    // }
+
+    // lcd.clear();
+    // Serial.println("repeat");
+
+
+
+    
 }
+
+
