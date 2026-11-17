@@ -6,6 +6,9 @@
 //----------BOARD----------
 constexpr unsigned long SERIAL_BAUD_RATE = 115200;
 
+//----------BRELAY BOARD----------
+constexpr uint8_t RELAY_OUT_PIN = 23;
+
 //----------ROTARY ENCODER----------
 constexpr uint8_t ENC_CLK_PIN = 19;
 constexpr uint8_t ENC_DT_PIN = 18;

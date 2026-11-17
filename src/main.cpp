@@ -18,7 +18,7 @@ Adafruit_MAX31865 TempSensor = Adafruit_MAX31865(TEMP_CS, TEMP_MOSI, TEMP_MISO, 
 bool tempLastErrorState = false;
 bool tempOverTempLimit = false;
 bool tempOverTempLimitPrev = false;
-int tempLimit = 150;
+int tempLimit = 50;
 float tempCurrent = 0.0;
 uint8_t tempFault = 0;
 
@@ -376,6 +376,9 @@ void setup()
 {
     Serial.begin(SERIAL_BAUD_RATE);
 
+    pinMode(RELAY_OUT_PIN, OUTPUT);
+    digitalWrite(RELAY_OUT_PIN, LOW);
+
     BtnEncoder.setDebounceTime(ENC_DEBOUNCE_MS);
     pinMode(ENC_CLK_PIN, INPUT_PULLUP);
     pinMode(ENC_DT_PIN,  INPUT_PULLUP);
@@ -401,12 +404,25 @@ void loop()
     {
         tempCurrent = TempSensor.temperature(TEMP_RNOMINAL, TEMP_RREF);
         tempFault = TempSensor.readFault();
-        millisTimerTempRead = millis();
+
+        //TODO
+        //add tolerance to avoid relay switching when it is hovering at the threshold temperature.
+        //so the relay is not turning on of off each cycle. I did not observe that so far, but to be sure.
 
         if (tempCurrent > (TEMP_LIMIT_TOLERANCE + tempLimit))
+        {
+            digitalWrite(RELAY_OUT_PIN, LOW);
             tempOverTempLimit = true;
+            Serial.println("Moc vysoka teplota!");
+        }
         else
+        {
+            digitalWrite(RELAY_OUT_PIN, HIGH);
             tempOverTempLimit = false;
+            Serial.println("Teplota je uz ok.");
+        }
+
+        millisTimerTempRead = millis();
     }
 
     updateStateMachine(tempFault);
