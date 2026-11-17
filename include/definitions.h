@@ -42,7 +42,15 @@ constexpr uint8_t TEMP_CS = 15;
 constexpr float_t TEMP_RREF = 4300.0;
 constexpr float_t TEMP_RNOMINAL = 1000.0;
 
+//UPDATE AND SENSOR READ TIMES in ms
+constexpr int TIME_SENSOR_READ = 500;
+constexpr int TIME_SCR_UPDATE = 500;
+constexpr int TIME_SCR_UPDATE_FAST = 200;
 
+
+//MIN AND MAX LIMITS FOR THE TEMP SENSOR in degree C
+constexpr int TEMP_LIMIT_MAX = 180;
+constexpr int TEMP_LIMIT_MIN = 50;
 
 //WIFI and WEB SERVER
 constexpr const char* WIFI_SSID = "YourSSID";
