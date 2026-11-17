@@ -16,11 +16,13 @@ LiquidCrystal_I2C Lcd(LCD_I2C_ADDR, LCD_COLUMNS, LCD_ROWS);
 
 Adafruit_MAX31865 TempSensor = Adafruit_MAX31865(TEMP_CS, TEMP_MOSI, TEMP_MISO, TEMP_SCK);
 bool tempLastErrorState = false;
+bool tempOverTempLimit = false;
+bool tempOverTempLimitPrev = false;
 int tempLimit = 150;
-float temp = 0.0;
+float tempCurrent = 0.0;
 uint8_t tempFault = 0;
 
-enum ScreenList {scrNone = -2, scrError = -1, scrMain = 0, scrChangeYN = 1, scrSetTemp = 2};
+enum ScreenList {scrNone = -2, scrError = -1, scrMain = 0, scrChangeYN = 1, scrSetTemp = 2, scrOverTemp = 3};
 ScreenList currentScreen, previousScreen;
 bool screenJustChanged = false;
 
@@ -126,7 +128,32 @@ void lcd_print_tempChange(int16_t newTempValue)
         Lcd.print("        ");
         scrIsBlink = true;
     }
+}
 
+void lcd_print_overTemp()
+{
+    if (scrIsBlink)
+    {
+        Lcd.setCursor(0, 1);
+        Lcd.print("Teplota pres LIMIT!");
+        Lcd.setCursor(0, 2);
+        Lcd.print("Limit je: ");
+        Lcd.print(tempLimit);
+        Lcd.print(" C");
+        Lcd.setCursor(0, 3);
+        Lcd.print("Cekam na ochlazeni!");
+        scrIsBlink = false;
+    }
+    else
+    {
+        for (size_t i = 1; i < 4; i++)
+        {
+            Lcd.setCursor(0, i);
+            Lcd.print("                    ");
+        }
+        
+        scrIsBlink = true;
+    }
 }
 
 void updateStateMachine(uint8_t fault)
@@ -143,6 +170,18 @@ void updateStateMachine(uint8_t fault)
         tempLastErrorState = false;
         currentScreen = scrMain;
     }
+
+    if (!fault && tempOverTempLimit)
+    {
+        tempOverTempLimitPrev = true;
+        currentScreen = scrOverTemp;
+    }
+    else if (!tempOverTempLimit && tempOverTempLimitPrev)
+    {
+        tempOverTempLimitPrev = false;
+        currentScreen = scrMain;
+    }
+    
 
     //scrError does not need a state in the switch as it cannot be evoked by the user not can the error screen be left when it is in error state.
     switch (currentScreen)
@@ -208,6 +247,11 @@ void renderFull(float temp, uint8_t fault)
             btnCounter = tempLimit; //Counter set to last previous MAX temp, so user does not need to go from 0.
             lcd_print_current_temp(temp);
             lcd_print_tempChange(btnCounter);
+            break;
+
+        case scrOverTemp:
+            lcd_print_current_temp(temp);
+            lcd_print_overTemp();
             break;
 
         default:
@@ -299,6 +343,11 @@ void renderUpdate(float temp, uint8_t fault)
             lcd_print_tempChange(btnCounter);
             break;
 
+        case scrOverTemp:
+            lcd_print_current_temp(temp);
+            lcd_print_overTemp();
+            break;
+
         default:
             break;
     }
@@ -350,11 +399,16 @@ void loop()
     //Read sensor data
     if (millis() - millisTimerTempRead >= TIME_SENSOR_READ)
     {
-        temp = TempSensor.temperature(TEMP_RNOMINAL, TEMP_RREF);
+        tempCurrent = TempSensor.temperature(TEMP_RNOMINAL, TEMP_RREF);
         tempFault = TempSensor.readFault();
         millisTimerTempRead = millis();
+
+        if (tempCurrent > (TEMP_LIMIT_TOLERANCE + tempLimit))
+            tempOverTempLimit = true;
+        else
+            tempOverTempLimit = false;
     }
 
     updateStateMachine(tempFault);
-    render(temp, tempFault);
+    render(tempCurrent, tempFault);
 }

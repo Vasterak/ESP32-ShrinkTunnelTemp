@@ -49,6 +49,7 @@ constexpr int TIME_SCR_UPDATE = 500;
 //MIN AND MAX LIMITS FOR THE TEMP SENSOR in degree C
 constexpr int TEMP_LIMIT_MAX = 180;
 constexpr int TEMP_LIMIT_MIN = 50;
+constexpr int TEMP_LIMIT_TOLERANCE = 10;
 
 //WIFI and WEB SERVER
 constexpr const char* WIFI_SSID = "YourSSID";
