@@ -313,14 +313,6 @@ void render(float temp, uint8_t fault)
         previousScreen = currentScreen;
         millisTimerRender = millis();
     }
-    else if (currentScreen == scrChangeYN || currentScreen == scrSetTemp)
-    {
-        if (millis() - millisTimerRender >= TIME_SCR_UPDATE) // TIME_SCR_UPDATE_FAST
-        {
-            renderUpdate(temp, fault);
-            millisTimerRender = millis();
-        }
-    }
     else
     {
         if (millis() - millisTimerRender >= TIME_SCR_UPDATE)

@@ -45,8 +45,6 @@ constexpr float_t TEMP_RNOMINAL = 1000.0;
 //UPDATE AND SENSOR READ TIMES in ms
 constexpr int TIME_SENSOR_READ = 500;
 constexpr int TIME_SCR_UPDATE = 500;
-constexpr int TIME_SCR_UPDATE_FAST = 200;
-
 
 //MIN AND MAX LIMITS FOR THE TEMP SENSOR in degree C
 constexpr int TEMP_LIMIT_MAX = 180;
