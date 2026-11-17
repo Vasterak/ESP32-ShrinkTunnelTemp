@@ -21,9 +21,11 @@ float temp = 0.0;
 uint8_t tempFault = 0;
 
 enum ScreenList {scrNone = -2, scrError = -1, scrMain = 0, scrChangeYN = 1, scrSetTemp = 2};
+ScreenList currentScreen, previousScreen;
 bool screenJustChanged = false;
 
-ScreenList currentScreen, previousScreen;
+//Used for screen parts that waits for user input to blink.
+bool scrIsBlink = false;
 
 void IRAM_ATTR handleEncoderChange()
 {
@@ -82,10 +84,10 @@ void lcd_print_current_temp(float currentTemp)
     Lcd.print("C");
 }
 
-void lcd_print_main(float currentTemp, float maxTemp)
+void lcd_print_main(float maxTemp)
 {
     Lcd.setCursor(0,1);
-    Lcd.print("Teplota MAX: ");
+    Lcd.print(maxTemp >= 100 ? "Teplota MAX: " : "Teplota MAX:  ");
     Lcd.print(maxTemp, 1);
     Lcd.setCursor(19,1);
     Lcd.print("C");
@@ -111,9 +113,20 @@ void lcd_print_tempChange(int16_t newTempValue)
 {
     Lcd.setCursor(0,2);
     Lcd.print("Max teplota: ");
-    Lcd.print(newTempValue);
 
-    (newTempValue < 100) ? Lcd.print(" C   ") : Lcd.print(" C  ");
+    if (scrIsBlink)
+    {
+        Lcd.print(newTempValue);
+        (newTempValue < 100) ? Lcd.print(" C   ") : Lcd.print(" C  ");
+        scrIsBlink = false;
+    }
+    else
+    {
+        Lcd.setCursor(12, 2);
+        Lcd.print("        ");
+        scrIsBlink = true;
+    }
+
 }
 
 void updateStateMachine(uint8_t fault)
@@ -183,7 +196,7 @@ void renderFull(float temp, uint8_t fault)
 
         case scrMain: 
             lcd_print_current_temp(temp);
-            lcd_print_main(temp, tempLimit);
+            lcd_print_main(tempLimit);
             break;
 
         case scrChangeYN:
@@ -220,15 +233,55 @@ void renderUpdate(float temp, uint8_t fault)
 
             if (buttonDirection)
             {
-                Lcd.setCursor(0,3);
-              //Lcd.print("                    ");
-                Lcd.print("--ANO--         NE  ");
+                // ANO
+                if (scrIsBlink) // Very space efficient code :)
+                {
+                    Lcd.setCursor(0, 3);
+                    Lcd.print("  ");
+                    Lcd.setCursor(5, 3);
+                    Lcd.print("  ");
+                    scrIsBlink = false;
+                }
+                else
+                {
+                    Lcd.setCursor(0, 3);
+                    Lcd.print("--");
+                    Lcd.setCursor(5, 3);
+                    Lcd.print("--");
+                    scrIsBlink = true;
+                }
+
+                // NE
+                Lcd.setCursor(14,3);
+                Lcd.print("  ");
+                Lcd.setCursor(18,3);
+                Lcd.print("  ");
             }
             else
             {
+                // NE
+                if (scrIsBlink)
+                {
+                    Lcd.setCursor(14, 3);
+                    Lcd.print("  ");
+                    Lcd.setCursor(18, 3);
+                    Lcd.print("  ");
+                    scrIsBlink = false;
+                }
+                else
+                {
+                    Lcd.setCursor(14, 3);
+                    Lcd.print("--");
+                    Lcd.setCursor(18, 3);
+                    Lcd.print("--");
+                    scrIsBlink = true;
+                }
+
+                // ANO
                 Lcd.setCursor(0,3);
-              //Lcd.print("                    ");
-                Lcd.print("  ANO         --NE--");
+                Lcd.print("  ");
+                Lcd.setCursor(5,3);
+                Lcd.print("  ");
             }
             break;
 
@@ -262,7 +315,7 @@ void render(float temp, uint8_t fault)
     }
     else if (currentScreen == scrChangeYN || currentScreen == scrSetTemp)
     {
-        if (millis() - millisTimerRender >= TIME_SCR_UPDATE_FAST)
+        if (millis() - millisTimerRender >= TIME_SCR_UPDATE) // TIME_SCR_UPDATE_FAST
         {
             renderUpdate(temp, fault);
             millisTimerRender = millis();
