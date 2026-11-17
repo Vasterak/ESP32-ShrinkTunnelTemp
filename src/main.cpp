@@ -3,21 +3,29 @@
 #include <ezButton.h>
 #include <Adafruit_MAX31865.h>
 
-unsigned long millisTimerLast = 0;
+unsigned long millisTimerRender = 0;
+unsigned long millisTimerTempRead = 0;
+constexpr unsigned long LCD_REFRESH_MS = 500;
 
-ezButton btn_encoder(ENC_SW_PIN, INTERNAL_PULLUP);
+ezButton BtnEncoder(ENC_SW_PIN, INTERNAL_PULLUP);
 volatile int8_t btnSubSteps = 0; //volatile as this variables is used inside an interrupt, so compiler has to know about it.
 volatile uint8_t btnPrevState = 0;
 volatile int  btnCounter = 0;
-int btnCounterLast = 0;
 int btnPressCounter = 0;
 volatile bool buttonDirection = false;   // false = right, true = left
 
-LiquidCrystal_I2C lcd(LCD_I2C_ADDR, LCD_COLUMNS, LCD_ROWS); 
+LiquidCrystal_I2C Lcd(LCD_I2C_ADDR, LCD_COLUMNS, LCD_ROWS); 
 
-Adafruit_MAX31865 tempSensor = Adafruit_MAX31865(TEMP_CS, TEMP_MOSI, TEMP_MISO, TEMP_SCK);
+Adafruit_MAX31865 TempSensor = Adafruit_MAX31865(TEMP_CS, TEMP_MOSI, TEMP_MISO, TEMP_SCK);
 bool tempLastErrorState = false;
-uint16_t tempLimitTemperature = 180;
+int tempLimitTemperature = 180;
+float temp = 0.0;
+uint8_t tempFault = 0;
+
+enum ScreenList {scrNone = -2, scrError = -1, scrMain = 0, scrChangeYN = 1, scrSetTemp = 2};
+bool screenJustChanged = false;
+
+ScreenList currentScreen, previousScreen;
 
 void IRAM_ATTR handleEncoderChange()
 {
@@ -52,126 +60,259 @@ void IRAM_ATTR handleEncoderChange()
 
 void lcd_print_error(uint8_t faultID, float currentTemp)
 {
-    lcd.clear();
-    lcd.print("CHYBA!        CHYBA!");
-    lcd.setCursor(0,1);
-    lcd.print("Teplotni senzor");
-    lcd.setCursor(0,2);
-    lcd.print("Kod chyby: 0x");
-    lcd.print(faultID, HEX);
-    lcd.setCursor(0,3);
-    lcd.print("Temp sensor: ");
-    lcd.print(currentTemp,1);
-    lcd.setCursor(19,3);
-    lcd.print("C");
+    Lcd.clear();
+    Lcd.print("CHYBA!        CHYBA!");
+    Lcd.setCursor(0,1);
+    Lcd.print("Teplotni senzor");
+    Lcd.setCursor(0,2);
+    Lcd.print("Kod chyby: 0x");
+    Lcd.print(faultID, HEX);
+    Lcd.setCursor(0,3);
+    Lcd.print("Temp sensor: ");
+    Lcd.print(currentTemp,1);
+    Lcd.setCursor(19,3);
+    Lcd.print("C");
 }
 
-void lcd_print_initial(float currentTemp, float maxTemp)
+//This is treated as separated screen as this is shown on all screens regardless the content!
+void lcd_print_current_temp(float currentTemp)
 {
-    lcd.setCursor(0,0);
-
-    lcd.print(currentTemp >= 100 ? "Teplota TED: " : "Teplota TED:  ");
-
-    lcd.print(currentTemp, 1);
-    lcd.setCursor(19,0);
-    lcd.print("C");
-
-    lcd.setCursor(0,1);
-    lcd.print("Teplota MAX: ");
-    lcd.print(maxTemp, 1);
-    lcd.setCursor(19,1);
-    lcd.print("C");
-
-    lcd.setCursor(0,3);
-    lcd.print("IP:");
-    lcd.print("255.255.255.255");
+    Lcd.setCursor(0,0);
+    Lcd.print(currentTemp >= 100 ? "Teplota TED: " : "Teplota TED:  ");
+    Lcd.print(currentTemp, 1);
+    Lcd.setCursor(19,0);
+    Lcd.print("C");
 }
 
-//avoiding the lcd.clear() as I dont need to update the whole screen.
-void lcd_print_update1(float currentTemp)
+// void lcd_print_only_temp_update(float currentTemp)
+// {   
+//     //avoiding the lcd.clear() as I dont need to update the whole screen.
+//     Lcd.setCursor(13,0);
+//     Lcd.print(currentTemp >= 100 ? "" : " ");  //to clear hanging characters as when temp drops from 100C to 99C the first '1' would bee still visible.
+//     Lcd.print(currentTemp, 1);
+// }
+
+void lcd_print_main(float currentTemp, float maxTemp)
 {
-    lcd.setCursor(13,0);
-    lcd.print(currentTemp >= 100 ? "" : " ");  //to clear hanging characters as when temp drops from 100C to 99C the first '1' would bee still visible.
-    lcd.print(currentTemp, 1);
+    Lcd.setCursor(0,1);
+    Lcd.print("Teplota MAX: ");
+    Lcd.print(maxTemp, 1);
+    Lcd.setCursor(19,1);
+    Lcd.print("C");
+
+    // Lcd.setCursor(0,3);
+    // Lcd.print("IP:");
+    // Lcd.print("255.255.255.255");
 }
 
+void lcd_print_changeYN()
+{
+    Lcd.setCursor(0,1);
+    Lcd.print("Chcec zmenit limit");
+    Lcd.setCursor(0,2);
+    Lcd.print("maximalni teploty?");
+    Lcd.setCursor(5,3);
+    Lcd.print("ANO");
+    Lcd.setCursor(15,3);
+    Lcd.print("NE");
+}
 
+void lcd_print_tempChange(int16_t newTempValue)
+{
+    Lcd.setCursor(0,2);
+    Lcd.print("Max teplota: ");
+    Lcd.print(newTempValue);
+
+    if (newTempValue < 100)
+    {
+        Lcd.print(" C   ");
+    }
+    else
+    {
+        Lcd.print(" C  ");
+    }
+}
+
+void updateStateMachine(uint8_t fault)
+{
+    //Needs to run always first to check if temperature sensor is communicating properly
+    if (fault)
+    {
+        currentScreen = scrError;
+        TempSensor.clearFault(); //try to clear it.
+        tempLastErrorState = true;
+    }
+    else if (!fault && tempLastErrorState)
+    {
+        tempLastErrorState = false;
+        currentScreen = scrMain;
+    }
+
+    //scrError does not need a state in the switch as it cannot be evoked by the user not can the error screen be left when it is in error state.
+    switch (currentScreen)
+    {
+        case scrMain:
+            if (BtnEncoder.isPressed() && !screenJustChanged)
+            {
+                screenJustChanged = true;
+                currentScreen = scrChangeYN;
+            }
+            break;
+
+        case scrChangeYN:
+            if (BtnEncoder.isPressed() && !screenJustChanged)
+            {
+                screenJustChanged = true;
+                currentScreen = buttonDirection ? scrSetTemp : scrMain;
+            }
+            break;
+
+        case scrSetTemp:
+            if (BtnEncoder.isPressed() && !screenJustChanged)
+            {
+                screenJustChanged = true;
+                currentScreen = scrMain;
+
+                //TODO:
+                //Set allowed MIN and MAX
+                //save the value to EEPROM
+                //Save new temp
+                tempLimitTemperature = btnCounter;
+            }
+            break;
+
+        default:
+            break;
+    }
+
+    //Help with debaunce. So I can change the screen only after I released the button and pushed again later.
+    if (BtnEncoder.isReleased())
+    {
+        screenJustChanged = false;
+    }
+}
+
+//Full redraw, called once when the screen changes.
+void renderFull(float temp, uint8_t fault)
+{
+    Lcd.clear();
+    switch (currentScreen)
+    {
+        case scrError:
+            lcd_print_error(fault, temp);
+            break;
+
+        case scrMain: 
+            lcd_print_current_temp(temp);
+            lcd_print_main(temp, tempLimitTemperature);
+            break;
+
+        case scrChangeYN:
+            lcd_print_current_temp(temp);
+            lcd_print_changeYN();
+            break;
+
+        case scrSetTemp:
+            lcd_print_current_temp(temp);
+            lcd_print_tempChange(btnCounter);
+            break;
+
+        default:
+            break;
+    }
+}
+
+//Partial redraw of the changing values only, called every LCD_REFRESH_MS.
+void renderUpdate(float temp, uint8_t fault)
+{
+    switch (currentScreen)
+    {
+        case scrError:
+            lcd_print_error(fault, temp);
+            break;
+
+        case scrMain:
+            lcd_print_current_temp(temp);
+            break;
+
+        case scrChangeYN:
+            lcd_print_current_temp(temp);
+            Lcd.setCursor(0,3);
+            Lcd.print(buttonDirection ? "_" : " ");
+            Lcd.setCursor(19,3);
+            Lcd.print(buttonDirection ? " " : "_");
+            break;
+
+        case scrSetTemp:
+            lcd_print_current_temp(temp);
+            lcd_print_tempChange(btnCounter);
+            break;
+
+        default:
+            break;
+    }
+}
+
+void render(float temp, uint8_t fault)
+{
+    //when screen has changed render changes immidiently do not wait for that 500ms period
+    if (currentScreen != previousScreen)
+    {
+        renderFull(temp, fault);
+        previousScreen = currentScreen;
+        millisTimerRender = millis();
+    }
+    else if (currentScreen == scrChangeYN)
+    {
+        if (millis() - millisTimerRender >= 200)
+        {
+            renderUpdate(temp, fault);
+            millisTimerRender = millis();
+        }
+    }
+    else
+    {
+        if (millis() - millisTimerRender >= 500)
+        {
+            renderUpdate(temp, fault);
+            millisTimerRender = millis();
+        }
+    }
+
+}
 
 void setup()
 {
     Serial.begin(SERIAL_BAUD_RATE);
 
-    btn_encoder.setDebounceTime(ENC_DEBOUNCE_MS);
+    BtnEncoder.setDebounceTime(ENC_DEBOUNCE_MS);
     pinMode(ENC_CLK_PIN, INPUT_PULLUP);
     pinMode(ENC_DT_PIN,  INPUT_PULLUP);
     btnPrevState = (digitalRead(ENC_CLK_PIN) << 1) | digitalRead(ENC_DT_PIN);
     attachInterrupt(digitalPinToInterrupt(ENC_CLK_PIN), handleEncoderChange, CHANGE);
     attachInterrupt(digitalPinToInterrupt(ENC_DT_PIN),  handleEncoderChange, CHANGE);
 
-    lcd.init();
-    lcd.backlight();
+    Lcd.init();
+    Lcd.backlight();
 
-    tempSensor.begin(MAX31865_2WIRE);
+    TempSensor.begin(MAX31865_2WIRE);
 
-    // lcd.setCursor(0,0);
-    // lcd.print("Temp:");
-    // lcd.setCursor(0,1);
-    // lcd.print("Pressed:");   
-    // lcd.setCursor(0,2);
-    // lcd.print("Rotation count:");
-
-    lcd_print_initial(tempSensor.temperature(TEMP_RNOMINAL, TEMP_RREF), tempLimitTemperature);
+    currentScreen = scrMain;
+    previousScreen = scrNone;
 }
 
 void loop()
 {
-    btn_encoder.loop();
+    BtnEncoder.loop();
 
-    if (btn_encoder.isPressed())
+    //Read sensor data
+    if (millis() - millisTimerTempRead >= 500)
     {
-        btnPressCounter++;
-
-        Serial.print("Button Pressed: ");
-        Serial.println(btnPressCounter);
+        temp = TempSensor.temperature(TEMP_RNOMINAL, TEMP_RREF);
+        tempFault = TempSensor.readFault();
+        millisTimerTempRead = millis();
     }
 
-    if (btn_encoder.isReleased())
-        Serial.println("Button Released");
-
-    if (btnCounter != btnCounterLast)
-    {
-        Serial.print(buttonDirection ? "left " : "right ");
-        Serial.print("Button Counter: ");
-        Serial.println(btnCounter);
-        btnCounterLast = btnCounter;
-
-    }
-
-    if (millis() - millisTimerLast >= 1000)
-    {
-        millisTimerLast = millis();
-        
-        float temp = tempSensor.temperature(TEMP_RNOMINAL, TEMP_RREF);
-
-        uint8_t fault = tempSensor.readFault();
-        if (fault)
-        {
-            Serial.print("Fault 0x"); Serial.println(fault, HEX);
-            tempSensor.clearFault();
-            tempLastErrorState = true;
-            lcd_print_error(fault, temp);
-        }
-        else if (!fault && tempLastErrorState)
-        {
-            lcd.clear();
-            tempLastErrorState = false;
-        }
-        else
-        {
-            lcd_print_initial(temp, tempLimitTemperature);
-            lcd_print_update1(temp);
-        }
-    }    
+    updateStateMachine(tempFault);
+    render(temp, tempFault);
 }
-
-
