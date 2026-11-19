@@ -52,7 +52,11 @@ constexpr int TIME_SCR_UPDATE = 500;
 //MIN AND MAX LIMITS FOR THE TEMP SENSOR in degree C
 constexpr int TEMP_LIMIT_MAX = 180;
 constexpr int TEMP_LIMIT_MIN = 50;
+constexpr int TEMP_LIMIT_DEFAULT = 130;
 constexpr int TEMP_LIMIT_TOLERANCE = 10;
+
+constexpr size_t EEPROM_ADDRESS_START = 0;
+constexpr size_t EEPROM_ADDRESS_SIZE = 4; // Reserving 4 bytes as that is the size of int for ESP32
 
 //WIFI and WEB SERVER
 constexpr const char* WIFI_SSID = "YourSSID";

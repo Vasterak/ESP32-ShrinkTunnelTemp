@@ -2,6 +2,7 @@
 #include <LiquidCrystal_I2C.h>
 #include <ezButton.h>
 #include <Adafruit_MAX31865.h>
+#include <EEPROM.h>
 
 unsigned long millisTimerRender = 0;
 unsigned long millisTimerTempRead = 0;
@@ -18,7 +19,7 @@ Adafruit_MAX31865 TempSensor = Adafruit_MAX31865(TEMP_CS, TEMP_MOSI, TEMP_MISO, 
 bool tempLastErrorState = false;
 bool tempOverTempLimit = false;
 bool tempOverTempLimitPrev = false;
-int tempLimit = 50;
+int tempLimit = TEMP_LIMIT_DEFAULT;
 float tempCurrent = 0.0;
 uint8_t tempFault = 0;
 
@@ -210,7 +211,23 @@ void updateStateMachine(uint8_t fault)
 
                 //Setting new MAX temp
                 if (btnCounter)
+                {
                     tempLimit = btnCounter;
+
+                    //read the temperature value stored in EEPROM and only write to EEPROM if it actually changed to avoid write wear.
+                    int lastTemp;
+                    EEPROM.get(EEPROM_ADDRESS_START, lastTemp);
+                    if (lastTemp != tempLimit)
+                    {
+                        Serial.println("Nova hodnota teploty zapsana.");
+                        EEPROM.put(EEPROM_ADDRESS_START, tempLimit);
+                        EEPROM.commit();
+                    }
+                    else
+                    {
+                        Serial.println("Teplotni limit nebyl zmenen.");
+                    }
+                }
             }
             break;
 
@@ -376,6 +393,15 @@ void setup()
 {
     Serial.begin(SERIAL_BAUD_RATE);
 
+    //Init 4 bytes in EEPROM
+    EEPROM.begin(EEPROM_ADDRESS_SIZE);
+    EEPROM.get(EEPROM_ADDRESS_START, tempLimit); 
+
+    if (tempLimit < TEMP_LIMIT_MIN || tempLimit > TEMP_LIMIT_MAX)
+    {
+        tempLimit = TEMP_LIMIT_DEFAULT;
+    }
+
     pinMode(RELAY_OUT_PIN, OUTPUT);
     digitalWrite(RELAY_OUT_PIN, LOW);
 
@@ -405,19 +431,17 @@ void loop()
         tempCurrent = TempSensor.temperature(TEMP_RNOMINAL, TEMP_RREF);
         tempFault = TempSensor.readFault();
 
-        //TODO
-        //add tolerance to avoid relay switching when it is hovering at the threshold temperature.
-        //so the relay is not turning on of off each cycle. I did not observe that so far, but to be sure.
-
-        if (tempCurrent > (TEMP_LIMIT_TOLERANCE + tempLimit))
+        if (tempCurrent > (tempLimit + TEMP_LIMIT_TOLERANCE))
         {
-            digitalWrite(RELAY_OUT_PIN, LOW);
+            digitalWrite(RELAY_OUT_PIN, HIGH); //the current relay is activated by setting the control pin to ground.
             tempOverTempLimit = true;
             Serial.println("Moc vysoka teplota!");
         }
-        else
+
+        // set "tempOverTempLimit" to FALSE only after it drops below tempLimit with TEMP_LIMIT_TOLERANCE also.
+        else if (tempCurrent < (tempLimit - (TEMP_LIMIT_TOLERANCE / 2)) && tempOverTempLimit)
         {
-            digitalWrite(RELAY_OUT_PIN, HIGH);
+            digitalWrite(RELAY_OUT_PIN, LOW);
             tempOverTempLimit = false;
             Serial.println("Teplota je uz ok.");
         }
