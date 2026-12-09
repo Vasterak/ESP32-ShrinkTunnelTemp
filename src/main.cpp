@@ -21,7 +21,7 @@ bool tempOverTempLimit = false;
 bool tempOverTempLimitPrev = false;
 int tempLimit = TEMP_LIMIT_DEFAULT;
 float tempCurrent = 0.0;
-uint8_t tempFault = 0;
+uint8_t tempFaultCode = 0;
 
 enum ScreenList {scrNone = -2, scrError = -1, scrMain = 0, scrChangeYN = 1, scrSetTemp = 2, scrOverTemp = 3};
 ScreenList currentScreen, previousScreen;
@@ -277,12 +277,13 @@ void renderFull(float temp, uint8_t fault)
 }
 
 //Partial redraw of the changing values only, called every TIME_SENSOR_READ.
-void renderUpdate(float temp, uint8_t fault)
+void renderUpdate(float temp, uint8_t faultCode)
 {
     switch (currentScreen)
     {
         case scrError:
-            lcd_print_error(fault, temp);
+            if (previousScreen != currentScreen)
+                lcd_print_error(faultCode, temp);
             break;
 
         case scrMain:
@@ -370,12 +371,12 @@ void renderUpdate(float temp, uint8_t fault)
     }
 }
 
-void render(float temp, uint8_t fault)
+void render(float temp, uint8_t faultCode)
 {
     //when screen has changed render changes immidiently do not wait for that 500ms period
     if (currentScreen != previousScreen)
     {
-        renderFull(temp, fault);
+        renderFull(temp, faultCode);
         previousScreen = currentScreen;
         millisTimerRender = millis();
     }
@@ -383,7 +384,7 @@ void render(float temp, uint8_t fault)
     {
         if (millis() - millisTimerRender >= TIME_SCR_UPDATE)
         {
-            renderUpdate(temp, fault);
+            renderUpdate(temp, faultCode);
             millisTimerRender = millis();
         }
     }
