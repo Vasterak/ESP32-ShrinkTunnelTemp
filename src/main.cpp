@@ -61,7 +61,17 @@ void IRAM_ATTR handleEncoderChange()
     }
 }
 
-void lcd_print_error(uint8_t faultID, float currentTemp)
+void lcd_print_sensor_fail()
+{
+    Lcd.clear();
+    Lcd.print("CHYBA!        CHYBA!");
+    Lcd.setCursor(0,2);
+    Lcd.print("Senzor nekomunikuje");
+    Lcd.setCursor(0,3);
+    Lcd.print("! Nelze merit !");
+}
+
+void lcd_print_error(uint8_t fault, float currentTemp)
 {
     Lcd.clear();
     Lcd.print("CHYBA!        CHYBA!");
@@ -69,7 +79,7 @@ void lcd_print_error(uint8_t faultID, float currentTemp)
     Lcd.print("Teplotni senzor");
     Lcd.setCursor(0,2);
     Lcd.print("Kod chyby: 0x");
-    Lcd.print(faultID, HEX);
+    Lcd.print(fault, HEX);
     Lcd.setCursor(0,3);
     Lcd.print("Temp sensor: ");
     Lcd.print(currentTemp,1);
@@ -416,7 +426,18 @@ void setup()
     Lcd.init();
     Lcd.backlight();
 
-    TempSensor.begin(MAX31865_2WIRE);
+    //TempSensor.begin(MAX31865_2WIRE);
+    if (!TempSensor.begin(MAX31865_2WIRE))
+    {
+        Serial.println("MAX31865 not found - check wiring and 3.3 V supply");
+        lcd_print_sensor_fail();
+
+        while (true)
+        {
+            delay(10);
+        }
+    }
+    TempSensor.enable50Hz(true);
 
     currentScreen = scrMain;
     previousScreen = scrNone;
