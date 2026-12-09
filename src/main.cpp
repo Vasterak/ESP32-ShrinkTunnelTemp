@@ -451,7 +451,7 @@ void loop()
     if (millis() - millisTimerTempRead >= TIME_SENSOR_READ)
     {
         tempCurrent = TempSensor.temperature(TEMP_RNOMINAL, TEMP_RREF);
-        tempFault = TempSensor.readFault();
+        tempFaultCode = TempSensor.readFault(MAX31865_FAULT_NONE);
 
         if (tempCurrent > (tempLimit + TEMP_LIMIT_TOLERANCE))
         {
@@ -467,6 +467,17 @@ void loop()
             tempOverTempLimit = false;
             Serial.println("Teplota je uz ok.");
         }
+
+        // if (tempFaultCode)
+        // {
+        //     Serial.print("Fault 0x"); Serial.println(tempFaultCode, HEX);
+        //     if (tempFaultCode & MAX31865_FAULT_HIGHTHRESH) Serial.println("RTD High Threshold");
+        //     if (tempFaultCode & MAX31865_FAULT_LOWTHRESH)  Serial.println("RTD Low Threshold");
+        //     if (tempFaultCode & MAX31865_FAULT_REFINLOW)   Serial.println("REFIN- > 0.85 x Bias");
+        //     if (tempFaultCode & MAX31865_FAULT_REFINHIGH)  Serial.println("REFIN- < 0.85 x Bias - FORCE- open");
+        //     if (tempFaultCode & MAX31865_FAULT_RTDINLOW)   Serial.println("RTDIN- < 0.85 x Bias - FORCE- open");
+        //     if (tempFaultCode & MAX31865_FAULT_OVUV)       Serial.println("Under/Over voltage");
+        // }
 
         millisTimerTempRead = millis();
     }
