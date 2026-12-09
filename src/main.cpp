@@ -433,7 +433,7 @@ void loop()
 
         if (tempCurrent > (tempLimit + TEMP_LIMIT_TOLERANCE))
         {
-            digitalWrite(RELAY_OUT_PIN, HIGH); //the current relay is activated by setting the control pin to ground.
+            digitalWrite(RELAY_OUT_PIN, LOW); //relay activated by HIGH. Applicable for used relay in this project. Checkout README -> Hardware.
             tempOverTempLimit = true;
             Serial.println("Moc vysoka teplota!");
         }
@@ -441,7 +441,7 @@ void loop()
         // set "tempOverTempLimit" to FALSE only after it drops below tempLimit with TEMP_LIMIT_TOLERANCE also.
         else if (tempCurrent < (tempLimit - (TEMP_LIMIT_TOLERANCE / 2)) && tempOverTempLimit)
         {
-            digitalWrite(RELAY_OUT_PIN, LOW);
+            digitalWrite(RELAY_OUT_PIN, HIGH);
             tempOverTempLimit = false;
             Serial.println("Teplota je uz ok.");
         }
