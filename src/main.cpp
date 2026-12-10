@@ -404,6 +404,10 @@ void setup()
 {
     Serial.begin(SERIAL_BAUD_RATE);
 
+    //Set the relay control pin at the beginning, to make sure it stays LOW so the relay won't activate.
+    pinMode(RELAY_OUT_PIN, OUTPUT);
+    digitalWrite(RELAY_OUT_PIN, LOW);
+
     //Init 4 bytes in EEPROM
     EEPROM.begin(EEPROM_ADDRESS_SIZE);
     EEPROM.get(EEPROM_ADDRESS_START, tempLimit); 
@@ -412,9 +416,6 @@ void setup()
     {
         tempLimit = TEMP_LIMIT_DEFAULT;
     }
-
-    pinMode(RELAY_OUT_PIN, OUTPUT);
-    digitalWrite(RELAY_OUT_PIN, LOW);
 
     BtnEncoder.setDebounceTime(ENC_DEBOUNCE_MS);
     pinMode(ENC_CLK_PIN, INPUT_PULLUP);
@@ -437,7 +438,11 @@ void setup()
             delay(10);
         }
     }
+
     TempSensor.enable50Hz(true);
+
+    //Enable relay when the temp sensor after a proper communication with temp sensor.
+    digitalWrite(RELAY_OUT_PIN, HIGH);
 
     currentScreen = scrMain;
     previousScreen = scrNone;
@@ -482,6 +487,6 @@ void loop()
         millisTimerTempRead = millis();
     }
 
-    updateStateMachine(tempFault);
-    render(tempCurrent, tempFault);
+    updateStateMachine(tempFaultCode);
+    render(tempCurrent, tempFaultCode);
 }
