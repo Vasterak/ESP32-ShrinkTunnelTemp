@@ -65,10 +65,12 @@ void lcd_print_sensor_fail()
 {
     Lcd.clear();
     Lcd.print("CHYBA!        CHYBA!");
+    Lcd.setCursor(0,1);
+    Lcd.print("Senzor nekomunikuje!");
     Lcd.setCursor(0,2);
-    Lcd.print("Senzor nekomunikuje");
-    Lcd.setCursor(0,3);
     Lcd.print("! Nelze merit !");
+    Lcd.setCursor(0,3);
+    Lcd.print("Zkus VYP/ZAP stroj.");
 }
 
 void lcd_print_error(uint8_t fault, float currentTemp)
