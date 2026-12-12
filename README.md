@@ -12,7 +12,7 @@ Mikrokontroler: [ESP32 DEVKITV1](https://oshwlab.com/juantony794/esp32)
 Převodník: [LaskaKit MAX31865](https://github.com/LaskaKit/MAX31865_PT100x)
 Termistor teploměr: [PT1000](https://www.laskakit.cz/potravinarsky-teplotni-senzor-pt1000-rovny--1-2m/)
 Displej: [LCD Module 2004A s I2C]()
-Enkodér: [Keyes KY-040 ](https://www.alldatasheet.com/datasheet-pdf/pdf/1648739/JOY-IT/KY-040.html)
+Enkodér: [Keyes KY-040](https://www.alldatasheet.com/datasheet-pdf/pdf/1648739/JOY-IT/KY-040.html)
 Izolované relé: [SRD-05VDC-SL-C](https://www.laskakit.cz/1-kanal-5v-rele-modul-s-optickym-oddelenim--high-low-level--250vac-10a/)
 Zdroj: [230V na 5V 2A](https://www.laskakit.cz/ac-dc-izolovany-zdroj-dk112-5v-2a)
 ## Schémata
@@ -40,14 +40,41 @@ Nečekal jsem, že frekvenční měnič dopravníku bude způsobovat až tak sil
 Vpp dosahuje až 50V vůči zemi. Myslet na to, že ESP32 a i napájení 230V ve stroji je galvanicky oddělené od země.
 
 # English
-## About project
+## About the project
+Our company has a Minipack-Torre shrink tunnel from the late 1990s. It only has an analog temperature setting. The needle on the thermostat potentiometer is hard to read, and there is no way to find out the current temperature.
 
+This project adds a second temperature sensor inside the tunnel. A display shows the current temperature in the tunnel, and you can also set a temperature limit. The existing thermostat can be set to well over 200°C, which is dangerously high for the shrink film we use.
+It also adds an extra layer of protection: it works in series with the existing thermostat, because that thermostat has already malfunctioned once.
+![Image of the machine](assets/images/machine_with_mod_img1.webp)
+## Manual
+TODO
 ## Hardware
-
+Microcontroller: [ESP32 DEVKITV1](https://oshwlab.com/juantony794/esp32)
+Converter: [LaskaKit MAX31865](https://github.com/LaskaKit/MAX31865_PT100x)
+Thermistor thermometer: [PT1000](https://www.laskakit.cz/potravinarsky-teplotni-senzor-pt1000-rovny--1-2m/)
+Display: [LCD Module 2004A with I2C]()
+Encoder: [Keyes KY-040](https://www.alldatasheet.com/datasheet-pdf/pdf/1648739/JOY-IT/KY-040.html)
+Isolated relay: [SRD-05VDC-SL-C](https://www.laskakit.cz/1-kanal-5v-rele-modul-s-optickym-oddelenim--high-low-level--250vac-10a/)
+Power supply: [230V to 5V 2A](https://www.laskakit.cz/ac-dc-izolovany-zdroj-dk112-5v-2a)
 ## Schematics
+### Original schematic
+Created by me through reverse engineering. Drawing the schematic wasn't difficult: luckily the machine is an older model and doesn't contain many components. [Wiring diagram](assets/schematics/schematic_machine_original.pdf)
+### New schematic after the modification
+[Schematic after the modification](assets/schematics/schematic_machine_modified.pdf)
 
 ## Software
 ### My code
-### Used librabries
+[Source code](src/main.cpp)
+### Used libraries
+RTD MAX31865 [Adafruit_MAX31865](https://github.com/adafruit/Adafruit_MAX31865)
+I2C display [LiquidCrystal_I2C.h](https://github.com/arduino-libraries/LiquidCrystal)
+Rotary encoder button [ezButton.h](https://github.com/ArduinoGetStarted/button)
+EEPROM [EEPROM.h](https://docs.arduino.cc/learn/built-in-libraries/eeprom/)
 
-## Future plans with this project
+## Future plans
+Add remote temperature readout so the temperature history can be logged and viewed remotly.
+
+## Observed issues
+I didn't expect the conveyor's variable frequency drive (VFD) to cause such strong interference. Quite strong noise is induced on the wires from the power supply all the way to the ESP32. I didn't expect it to be such a problem, since the ESP32 board and most of the wiring are on the outside of the machine, behind 1–2 mm of sheet metal.
+![Image of EMI interference](assets/images/Osciloscope_EMI_from_VFD_img1.webp)
+Vpp reaches up to 50 V relative to ground. Keep in mind that the ESP32 and the 230V supply in the machine are galvanically isolated from ground.
