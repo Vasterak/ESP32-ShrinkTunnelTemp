@@ -4,6 +4,9 @@ Ve firmě máme smršťovací tunel Minipack-torre z konce 90. let a má pouze a
 
 Tento projekt přidává druhý teplotní senzor dovnitř tunelu, který ukazuje na displeji aktuální teplotu v tunelu a také umožňuje nastavit teplotní limit, Jelikož na stávajícím termostatu jde nastavit teplota až klidně přes 200°C což je kvůli používané smršťovací fólii až nebezpečně vysoko.
 Také přidává další ochranu, že pracuje v sérii se stávajícím termostatem, protože už se jednou stalo, že nefungoval úplně správně.
+
+Tento mini projekt, je stále ve fázi WIP (rozpracováno)
+
 ![Obrázek stroje](assets/images/machine_with_mod_img1.webp)
 ## Manuál
 TODO
@@ -11,7 +14,7 @@ TODO
 Mikrokontroler: [ESP32 DEVKITV1](https://oshwlab.com/juantony794/esp32)
 Převodník: [LaskaKit MAX31865](https://github.com/LaskaKit/MAX31865_PT100x)
 Termistor teploměr: [PT1000](https://www.laskakit.cz/potravinarsky-teplotni-senzor-pt1000-rovny--1-2m/)
-Displej: [LCD Module 2004A s I2C]()
+Displej: [LCD Module 2004A s I2C](https://www.laskakit.cz/20x4-lcd-displej-2004-modry-i2c-prevodnik/)
 Enkodér: [Keyes KY-040](https://www.alldatasheet.com/datasheet-pdf/pdf/1648739/JOY-IT/KY-040.html)
 Izolované relé: [SRD-05VDC-SL-C](https://www.laskakit.cz/1-kanal-5v-rele-modul-s-optickym-oddelenim--high-low-level--250vac-10a/)
 Zdroj: [230V na 5V 2A](https://www.laskakit.cz/ac-dc-izolovany-zdroj-dk112-5v-2a)
@@ -52,9 +55,9 @@ TODO
 Microcontroller: [ESP32 DEVKITV1](https://oshwlab.com/juantony794/esp32)
 Converter: [LaskaKit MAX31865](https://github.com/LaskaKit/MAX31865_PT100x)
 Thermistor thermometer: [PT1000](https://www.laskakit.cz/potravinarsky-teplotni-senzor-pt1000-rovny--1-2m/)
-Display: [LCD Module 2004A with I2C]()
+Display: [LCD Module 2004A with I2C](https://www.laskakit.cz/en/20x4-lcd-displej-2004-modry-i2c-prevodnik/)
 Encoder: [Keyes KY-040](https://www.alldatasheet.com/datasheet-pdf/pdf/1648739/JOY-IT/KY-040.html)
-Isolated relay: [SRD-05VDC-SL-C](https://www.laskakit.cz/1-kanal-5v-rele-modul-s-optickym-oddelenim--high-low-level--250vac-10a/)
+Isolated relay: [SRD-05VDC-SL-C](https://www.laskakit.cz/en/1-kanal-5v-rele-modul-s-optickym-oddelenim--high-low-level--250vac-10a/)
 Power supply: [230V to 5V 2A](https://www.laskakit.cz/ac-dc-izolovany-zdroj-dk112-5v-2a)
 ## Schematics
 ### Original schematic
